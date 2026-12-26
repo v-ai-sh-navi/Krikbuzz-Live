@@ -40,7 +40,8 @@ async def simulate_forever()->None:
         try:
             async with hub.lock_for("demo"):
                 with SessionLocal() as db:
-                    if db.get(Match,"demo") is None:
+                    match=db.get(Match,"demo")
+                    if match is None or match.status != "live":
                         payload=None
                     else:
                         last_seq=db.scalar(select(func.max(Ball.seq)).where(Ball.match_id=="demo")) or 0
