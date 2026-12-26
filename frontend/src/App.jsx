@@ -28,7 +28,7 @@ export default function App() {
       const base=API?API.replace(/^http/,"ws"):((location.protocol==="https:"?"wss":"ws")+"://"+location.host);
       const socket=new WebSocket(base+"/ws?matchId="+MATCH_ID+"&since="+lastSeq.current); socketRef.current=socket;
       socket.onopen=()=>setStatus("Live");
-      socket.onmessage=event=>{try{const m=JSON.parse(event.data);if(m.type==="ball")addBall(m);if(m.type==="commentary")setBalls(prev=>prev.map(b=>b.seq===m.seq?{...b,commentary:m.commentary}:b));if(m.type==="chat")setChat(prev=>[...prev.filter(x=>x.id!==m.id),m].slice(-100));}catch{/* replay repairs a sequence gap on reconnect */}};
+      socket.onmessage=event=>{try{const m=JSON.parse(event.data);if(m.type==="match_reset"){lastSeq.current=0;setBalls([]);setChat([]);setAnswer("");refreshScore();}if(m.type==="ball")addBall(m);if(m.type==="commentary")setBalls(prev=>prev.map(b=>b.seq===m.seq?{...b,commentary:m.commentary}:b));if(m.type==="chat")setChat(prev=>[...prev.filter(x=>x.id!==m.id),m].slice(-100));}catch{/* replay repairs a sequence gap on reconnect */}};
       socket.onerror=()=>setStatus("Connection issue");
       socket.onclose=()=>{if(stopped)return;setStatus("Reconnecting");retryTimer=setTimeout(connect,2500);};
     }
