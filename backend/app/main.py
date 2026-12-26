@@ -143,6 +143,14 @@ def stop_match(match_id:str,user:User=Depends(require_admin),db:Session=Depends(
     db.commit()
     return {"status":"paused","matchId":match_id}
 
+@app.post("/api/admin/matches/{match_id}/resume")
+def resume_match(match_id:str,user:User=Depends(require_admin),db:Session=Depends(get_db))->dict:
+    match=db.get(Match,match_id)
+    if not match: raise HTTPException(404,"Match not found")
+    match.status="live"
+    db.commit()
+    return {"status":"live","matchId":match_id}
+
 @app.post("/api/admin/matches/{match_id}/reset")
 async def reset_match(match_id:str,user:User=Depends(require_admin),db:Session=Depends(get_db))->dict:
     match=db.get(Match,match_id)
