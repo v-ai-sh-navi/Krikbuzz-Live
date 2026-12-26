@@ -116,8 +116,13 @@ async def send_chat(match_id:str,payload:ChatRequest,user:User=Depends(get_curre
     while window and now-window[0]>10: window.popleft()
     if len(window)>=5: raise HTTPException(429,"Rate limit: 5 messages per 10 seconds")
     text=payload.text.strip()
-    if not await moderate_message(text): raise HTTPException(422,"Message blocked by moderation")
+    if not text: raise HTTPException(422,"Message cannot be empty")
+    # Reserve this rate-limit slot before awaiting the moderation provider so
+    # simultaneous requests cannot all pass the same 10-second window.
     window.append(now)
+    if not await moderate_message(text):
+        window.pop()
+        raise HTTPException(422,"Message blocked by moderation")
     message=ChatMessage(match_id=match_id,user_id=user.id,text=text)
     db.add(message); db.commit(); db.refresh(message)
     result={"type":"chat","id":message.id,"user":user.name,"text":message.text,"createdAt":message.created_at.isoformat()}
