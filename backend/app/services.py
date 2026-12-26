@@ -51,41 +51,51 @@ async def generate_commentary(ball_data: dict) -> str:
     return f"{ball_data['batter']} scores {ball_data['runs']+ball_data['extras']} run(s) from the delivery."
 
 async def moderate_message(text: str) -> bool:
-    result = await groq_chat("Moderate cricket fan chat. Reply exactly ALLOW or BLOCK. Block hate, harassment, threats, sexual content, slurs and targeted abuse. Allow sports banter.",text[:500],3.0)
-    if result: return result.strip().upper().startswith("ALLOW")
-    terms = {"fuck","shit","bitch","asshole","idiot"}
-    return not bool(set(re.findall(r"[a-z']+",text.lower())) & terms)
+    # Deterministic pre-filter runs before the optional LLM.
+    tokens = set(re.findall(r"[a-z']+", text.lower()))
+    blocked_terms = {"fuck", "fucking", "shit", "shitty", "bitch", "bastard", "asshole", "arsehole", "cunt", "whore", "slut", "dick", "prick", "motherfucker", "retard", "nigger", "faggot"}
+    if tokens & blocked_terms:
+        return False
+    result = await groq_chat("You are a strict safety moderator for a public cricket fan chat. Reply exactly ALLOW or BLOCK. Block targeted insults, harassment, threats, hate, slurs and sexual abuse. Allow ordinary cricket banter.", text[:500], 3.0)
+    if result:
+        return result.strip().upper() == "ALLOW"
+    return True
 
 async def grounded_answer(question: str, context: dict) -> str:
     q = question.lower()
     score = context["score"]
     scorer = context.get("topScorer")
-    if "top scorer" in q or "most runs" in q:
-        if not scorer:
-            return "There is not enough stored ball data to identify a top scorer."
-        fact = {"name": scorer["name"], "runs": scorer["runs"]}
-        template = f"{scorer['name']} is currently the top scorer with {scorer['runs']} runs."
-    elif "run rate" in q:
-        fact = {"runRate": score["runRate"]}
-        template = f"The stored run rate is {score['runRate']}."
-    elif any(word in q for word in ("score", "runs", "wicket", "overs")):
-        fact = {"runs": score["runs"], "wickets": score["wickets"], "overs": score["overs"]}
-        template = f"The stored demo score is {score['runs']}/{score['wickets']} in {score['overs']} overs."
-    else:
+    asks_scorer = "top scorer" in q or "most runs" in q
+    asks_rate = "run rate" in q or "runrate" in q
+    asks_score = any(word in q for word in ("score", "runs", "wicket", "overs"))
+    if not (asks_scorer or asks_rate or asks_score):
         return "I cannot answer that from the currently stored match data."
-
-    # Ask the LLM to verbalize one precomputed fact. Fall back to the exact
-    # server-generated answer if it adds unsupported numbers or names.
+    fact = {}
+    parts = []
+    if asks_score:
+        fact.update({"runs": score["runs"], "wickets": score["wickets"], "overs": score["overs"]})
+        parts.append(f"The current score is {score['runs']}/{score['wickets']} in {score['overs']} overs")
+    if asks_rate:
+        fact["runRate"] = score["runRate"]
+        parts.append(f"the run rate is {score['runRate']}")
+    if asks_scorer:
+        if scorer:
+            fact.update({"topScorer": scorer["name"], "topScorerRuns": scorer["runs"]})
+            parts.append(f"{scorer['name']} is the top scorer with {scorer['runs']} runs")
+        else:
+            parts.append("there is not enough stored ball data to identify a top scorer")
+    template = "; ".join(parts) + "."
+    if not fact:
+        return template
     result = await groq_chat(
-        "Rewrite the supplied verified cricket fact as one short sentence. Preserve every value exactly. "
-        "Do not add any player, number, event or statistic.",
+        "Rewrite the supplied verified cricket facts as one concise sentence. Preserve all values exactly and do not add names, numbers or statistics.",
         json.dumps(fact, ensure_ascii=False),
     )
     if result:
         numbers = re.findall(r"\d+(?:\.\d+)?", result)
         allowed_numbers = set(re.findall(r"\d+(?:\.\d+)?", json.dumps(fact)))
-        names = [scorer["name"]] if "name" in fact else []
-        contains_unknown_name = bool(names and scorer["name"].lower() not in result.lower())
-        if all(number in allowed_numbers for number in numbers) and not contains_unknown_name:
+        known_names = [scorer["name"]] if asks_scorer and scorer else []
+        has_unknown_name = any(name.lower() not in result.lower() for name in known_names)
+        if all(number in allowed_numbers for number in numbers) and not has_unknown_name:
             return result[:500]
     return template
