@@ -135,6 +135,27 @@ async def ask_match(match_id:str,payload:AskRequest,db:Session=Depends(get_db))-
     context={"score":scorecard(db,match_id),"topScorer":top_scorer(db,match_id)}
     return {"answer":await grounded_answer(payload.question,context)}
 
+@app.post("/api/admin/matches/{match_id}/stop")
+def stop_match(match_id:str,user:User=Depends(require_admin),db:Session=Depends(get_db))->dict:
+    match=db.get(Match,match_id)
+    if not match: raise HTTPException(404,"Match not found")
+    match.status="paused"
+    db.commit()
+    return {"status":"paused","matchId":match_id}
+
+@app.post("/api/admin/matches/{match_id}/reset")
+async def reset_match(match_id:str,user:User=Depends(require_admin),db:Session=Depends(get_db))->dict:
+    match=db.get(Match,match_id)
+    if not match: raise HTTPException(404,"Match not found")
+    async with hub.lock_for(match_id):
+        db.query(Prediction).filter(Prediction.match_id==match_id).delete(synchronize_session=False)
+        db.query(ChatMessage).filter(ChatMessage.match_id==match_id).delete(synchronize_session=False)
+        db.query(Ball).filter(Ball.match_id==match_id).delete(synchronize_session=False)
+        match.status="live"
+        db.commit()
+        await hub.broadcast_unlocked(match_id,{"type":"match_reset","matchId":match_id})
+    return {"status":"reset","matchId":match_id,"message":"Match data reset; accounts were preserved."}
+
 @app.post("/api/matches/{match_id}/simulate")
 async def simulate_once(match_id:str,user:User=Depends(require_admin),db:Session=Depends(get_db))->dict:
     if not db.get(Match,match_id): raise HTTPException(404,"Match not found")
