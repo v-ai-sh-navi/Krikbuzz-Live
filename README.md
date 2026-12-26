@@ -1,58 +1,68 @@
 # Krikbuzz Live
 
-A real-time cricket match centre with a continuously running demo match, ball-by-ball replay, predictions, fan chat, and grounded AI features.
+A mobile-first live cricket match centre built for the India AI Open Round 2 Full Stack Developer challenge.
 
-## Architecture
+## Stack
 
-- **Frontend:** React + Vite
-- **Backend:** FastAPI + Python
-- **Database:** PostgreSQL (Supabase-compatible)
-- **Realtime:** FastAPI WebSockets
-- **Authentication:** JWT bearer tokens
-- **AI:** Groq-compatible chat completions API
-- **Deployment:** Vercel (frontend), Render (backend)
+- React + Vite frontend
+- FastAPI + Python backend
+- SQLAlchemy with SQLite for quick development or PostgreSQL for deployment
+- JWT bearer authentication and server-enforced fan/admin roles
+- WebSocket delivery feed with per-match sequence numbers and reconnect replay
+- Groq-compatible AI commentary, match Q&A and chat moderation
+- Dockerfiles and Docker Compose
 
-## Repository layout
+## Run in GitHub Codespaces
 
-```text
-frontend/        React web client
-backend/         FastAPI application
-docs/            Architecture and API notes
-```
+1. Open this repository on GitHub and choose **Code → Codespaces → Create codespace on main**.
+2. Wait for the dev container setup to finish. It installs Python dependencies and frontend packages.
+3. In the Codespaces terminal, start the backend:
 
-## Development
+   ```bash
+   cd backend
+   cp .env.example .env
+   # Edit .env and set JWT_SECRET. Set GROQ_API_KEY to enable provider-backed AI.
+   source .venv/bin/activate
+   uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+   ```
 
-### Backend
+4. Open a second terminal and start the frontend:
+
+   ```bash
+   cd frontend
+   npm run dev -- --host 0.0.0.0
+   ```
+
+5. Open forwarded port **5173**. Vite proxies /api and /ws to the backend on port 8000.
+
+The backend creates a local SQLite database and seeds the always-live match with ID `demo`. The simulator emits a delivery about every three seconds.
+
+## Run with Docker Compose
+
+At the repository root, create a local `.env` from `.env.example`, set a strong `JWT_SECRET`, and optionally set `GROQ_API_KEY`.
 
 ```bash
-cd backend
-python -m venv .venv
-# Windows: .venv\\Scripts\\activate
-# macOS/Linux: source .venv/bin/activate
-pip install -r requirements.txt
-cp .env.example .env
-uvicorn app.main:app --reload
+docker compose up --build
 ```
 
-The API is available at `http://localhost:8000`. Health check: `GET /api/health`.
+Open http://localhost:3000. Compose starts PostgreSQL, FastAPI and the React build served by Nginx.
 
-### Frontend
+## API contract
 
-```bash
-cd frontend
-npm install
-cp .env.example .env
-npm run dev
-```
+- `GET /api/health`
+- `POST /api/auth/signup`, `POST /api/auth/login`
+- `GET /api/matches`
+- `GET /api/matches/{id}/balls?since={seq}`
+- `GET /ws?matchId=demo&since={seq}`
+- `POST /api/matches/{id}/predictions`
+- `GET /api/matches/{id}/leaderboard`
+- `POST /api/matches/{id}/chat`
+- `POST /api/matches/{id}/ask`
+- `POST /api/matches/{id}/simulate` (admin only)
 
-## Important implementation notes
+## Important notes and limitations
 
-- The demo match has the fixed ID `demo`.
-- Every simulated delivery receives a monotonically increasing sequence number.
-- WebSocket clients may send `since=<seq>`; the server replays missed deliveries before sending live ones.
-- The simulator is server-side and continues independently of browser connections.
-- Never commit real API keys or production secrets. Use environment variables.
-
-## Current status
-
-Initial project scaffold. Features will be implemented and tested incrementally against the India AI Open Round 2 contract.
+- Commentary generation is asynchronous and cannot delay ball publication. Set `GROQ_API_KEY` to use Groq for commentary, Q&A and moderation; without it, local fallbacks keep the demo usable.
+- The WebSocket hub is currently single-process. Horizontal fan-out across multiple API instances requires Redis Pub/Sub and a durable publish-after-commit mechanism.
+- Before submission, test the live hosted URL, reconnect replay, predictions and rate limits. Do not claim 50-client performance until it has been measured.
+- Never commit real API keys, passwords or deployment secrets.
