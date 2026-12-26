@@ -45,6 +45,7 @@ export default function App() {
     const paths={
       simulate:"/api/matches/"+MATCH_ID+"/simulate",
       pause:"/api/admin/matches/"+MATCH_ID+"/stop",
+      resume:"/api/admin/matches/"+MATCH_ID+"/resume",
       reset:"/api/admin/matches/"+MATCH_ID+"/reset"
     };
     try{
@@ -70,6 +71,7 @@ export default function App() {
   <button className="admin-action admin-action-primary" type="button" onClick={()=>adminAction("simulate")}><Play size={15} fill="currentColor"/><span><b>Simulate ball</b><small>Add one delivery to the live feed</small></span></button>
   <div className="admin-action-row">
     <button className="admin-action admin-action-muted" type="button" onClick={()=>adminAction("pause")}><Pause size={15}/><span><b>Pause match</b></span></button>
+    <button className="admin-action admin-action-resume" type="button" onClick={()=>adminAction("resume")}><Play size={15}/><span><b>Resume match</b></span></button>
     <button className="admin-action admin-action-danger" type="button" onClick={()=>adminAction("reset")}><RotateCcw size={15}/><span><b>Reset</b></span></button>
   </div>
 </div>}<button className="secondary-button" onClick={logout}>Log out</button></section>}
