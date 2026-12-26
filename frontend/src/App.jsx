@@ -41,6 +41,20 @@ export default function App() {
   async function sendChat(e){e.preventDefault();if(!chatText.trim())return;try{const d=await request("/api/matches/"+MATCH_ID+"/chat",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify({text:chatText})});setChat(p=>[...p.filter(x=>x.id!==d.id),d].slice(-100));setChatText("");}catch(err){setNotice(err.message);}}
   async function submitPrediction(){try{const over=Math.floor((score.legalBalls||0)/6);await request("/api/matches/"+MATCH_ID+"/predictions",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify({innings:1,over,bucket})});setNotice("Prediction locked for the upcoming over.");}catch(err){setNotice(err.message);}}
   async function askMatch(e){e.preventDefault();try{const d=await request("/api/matches/"+MATCH_ID+"/ask",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({question})});setAnswer(d.answer);}catch(err){setNotice(err.message);}}
+  async function adminAction(action){
+    const paths={
+      simulate:"/api/matches/"+MATCH_ID+"/simulate",
+      pause:"/api/admin/matches/"+MATCH_ID+"/stop",
+      reset:"/api/admin/matches/"+MATCH_ID+"/reset"
+    };
+    try{
+      const data=await request(paths[action],{method:"POST",headers:{Authorization:"Bearer "+token}});
+      setNotice(data.message||"Action completed: "+action);
+      if(action==="reset"){
+        lastSeq.current=0;setBalls([]);setChat([]);setAnswer("");await refreshScore();
+      }
+    }catch(err){setNotice(err.message);}
+  }
   const recent=[...balls].slice(-12).reverse();
   return <div className="app-shell"><header className="topbar"><a className="brand" href="#"><span className="brand-mark">K</span><span>krik<span className="brand-accent">buzz</span><small>LIVE MATCH CENTRE</small></span></a><div className={"live-pill "+(status==="Live"?"is-live":"")}><span className="pulse"/>{status}</div></header>
   <main className="layout"><section className="main-column"><div className="eyebrow"><Radio size={14}/> DEMO MATCH <span>·</span> ALWAYS LIVE</div>
@@ -51,7 +65,11 @@ export default function App() {
   {user?.role === "admin"
     ? "Your admin account is active."
     : "Your fan account is active."}
-</p><button className="secondary-button" onClick={logout}>Log out</button></section>}
+</p>{user?.role==="admin"&&<div className="admin-controls">
+  <button type="button" onClick={()=>adminAction("simulate")}>Simulate Ball</button>
+  <button type="button" onClick={()=>adminAction("pause")}>Pause Match</button>
+  <button type="button" onClick={()=>adminAction("reset")}>Reset Match</button>
+</div>}<button className="secondary-button" onClick={logout}>Log out</button></section>}
   <section className="panel prediction-panel"><div className="panel-title"><div><Trophy size={17}/><h2>Predict the over</h2></div></div><p className="muted">How many runs in the upcoming over?</p><div className="bucket-options">{["0-5","6-10","11+"].map(x=><button type="button" key={x} className={bucket===x?"selected":""} onClick={()=>setBucket(x)}>{x}</button>)}</div><button className="full-button" disabled={!token} onClick={submitPrediction}>{token?"Lock my prediction":"Log in to predict"}</button></section>
   <section className="panel leaderboard-panel"><div className="panel-title"><div><Trophy size={17}/><h2>Leaderboard</h2></div></div><div className="leaderboard">{leaderboard.slice(0,8).map((x,i)=><div className="leader-row" key={x.name}><span>{i+1}. {x.name}</span><b>{x.points} pts</b></div>)}{leaderboard.length===0&&<p className="muted">Predictions will appear here.</p>}</div></section>
   <section className="panel chat-panel"><div className="panel-title"><div><MessageCircle size={17}/><h2>Fan chat</h2></div><span className="muted">LIVE</span></div><div className="chat-list">{chat.slice(-12).map((x,i)=><p key={x.id||i}><b>{x.user||"Fan"}</b> {x.text}</p>)}{chat.length===0&&<p className="muted">Be the first to start the conversation.</p>}</div><form onSubmit={sendChat} className="chat-form"><input value={chatText} onChange={e=>setChatText(e.target.value)} placeholder={token?"Say something…":"Log in to chat"} aria-label="Fan chat message" disabled={!token}/><button disabled={!token} aria-label="Send message"><Send size={15}/></button></form></section></aside></main>
