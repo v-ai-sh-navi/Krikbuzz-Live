@@ -57,13 +57,35 @@ async def moderate_message(text: str) -> bool:
     return not bool(set(re.findall(r"[a-z']+",text.lower())) & terms)
 
 async def grounded_answer(question: str, context: dict) -> str:
-    result = await groq_chat("Answer only from the JSON match data. Never invent players, scores, events or statistics. If unavailable, say so.",json.dumps({"question":question,"match_data":context}))
-    if result: return result[:1200]
-    q=question.lower()
+    q = question.lower()
+    score = context["score"]
+    scorer = context.get("topScorer")
     if "top scorer" in q or "most runs" in q:
-        s=context.get("topScorer")
-        return f"{s['name']} is the top scorer with {s['runs']} runs." if s else "There is not enough stored ball data to identify a top scorer."
-    score=context["score"]
-    if "run rate" in q: return f"The stored run rate is {score['runRate']}."
-    if any(x in q for x in ("score","runs","wicket","overs")): return f"The stored demo score is {score['runs']}/{score['wickets']} in {score['overs']} overs."
-    return "I cannot answer that from the currently stored match data."
+        if not scorer:
+            return "There is not enough stored ball data to identify a top scorer."
+        fact = {"name": scorer["name"], "runs": scorer["runs"]}
+        template = f"{scorer['name']} is currently the top scorer with {scorer['runs']} runs."
+    elif "run rate" in q:
+        fact = {"runRate": score["runRate"]}
+        template = f"The stored run rate is {score['runRate']}."
+    elif any(word in q for word in ("score", "runs", "wicket", "overs")):
+        fact = {"runs": score["runs"], "wickets": score["wickets"], "overs": score["overs"]}
+        template = f"The stored demo score is {score['runs']}/{score['wickets']} in {score['overs']} overs."
+    else:
+        return "I cannot answer that from the currently stored match data."
+
+    # Ask the LLM to verbalize one precomputed fact. Fall back to the exact
+    # server-generated answer if it adds unsupported numbers or names.
+    result = await groq_chat(
+        "Rewrite the supplied verified cricket fact as one short sentence. Preserve every value exactly. "
+        "Do not add any player, number, event or statistic.",
+        json.dumps(fact, ensure_ascii=False),
+    )
+    if result:
+        numbers = re.findall(r"\\d+(?:\\.\\d+)?", result)
+        allowed_numbers = set(re.findall(r"\\d+(?:\\.\\d+)?", json.dumps(fact)))
+        names = [scorer["name"]] if "name" in fact else []
+        contains_unknown_name = bool(names and scorer["name"].lower() not in result.lower())
+        if all(number in allowed_numbers for number in numbers) and not contains_unknown_name:
+            return result[:500]
+    return template
