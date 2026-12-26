@@ -82,8 +82,8 @@ async def grounded_answer(question: str, context: dict) -> str:
         json.dumps(fact, ensure_ascii=False),
     )
     if result:
-        numbers = re.findall(r"\\d+(?:\\.\\d+)?", result)
-        allowed_numbers = set(re.findall(r"\\d+(?:\\.\\d+)?", json.dumps(fact)))
+        numbers = re.findall(r"\d+(?:\.\d+)?", result)
+        allowed_numbers = set(re.findall(r"\d+(?:\.\d+)?", json.dumps(fact)))
         names = [scorer["name"]] if "name" in fact else []
         contains_unknown_name = bool(names and scorer["name"].lower() not in result.lower())
         if all(number in allowed_numbers for number in numbers) and not contains_unknown_name:
