@@ -87,12 +87,15 @@ def create_prediction(match_id:str,payload:PredictionRequest,user:User=Depends(g
     current_over=legal//6
     started=db.scalar(select(func.count(Ball.id)).where(Ball.match_id==match_id,Ball.innings==payload.innings,Ball.over_number==payload.over)) or 0
     if payload.over!=current_over or started: raise HTTPException(409,"Predictions lock when the over starts")
-    db.add(Prediction(match_id=match_id,user_id=user.id,innings=payload.innings,over_number=payload.over,bucket=payload.bucket))
-    try: db.commit()
+    prediction=Prediction(match_id=match_id,user_id=user.id,innings=payload.innings,over_number=payload.over,bucket=payload.bucket)
+    db.add(prediction)
+    try:
+        db.commit()
+        db.refresh(prediction)
     except IntegrityError:
         db.rollback()
         raise HTTPException(409,"You have already predicted for this over")
-    return {"status":"accepted","prediction":{"id":db.scalar(select(func.max(Prediction.id)).where(Prediction.user_id==user.id,Prediction.match_id==match_id,Prediction.innings==payload.innings,Prediction.over_number==payload.over)), "innings":payload.innings,"over":payload.over,"bucket":payload.bucket}}
+    return {"status":"accepted","prediction":{"id":prediction.id,"innings":payload.innings,"over":payload.over,"bucket":payload.bucket}}
 
 @app.get("/api/matches/{match_id}/predictions/me")
 def my_predictions(match_id:str,user:User=Depends(get_current_user),db:Session=Depends(get_db))->list[dict]:
