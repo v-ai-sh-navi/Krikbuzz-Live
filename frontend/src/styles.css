@@ -12,3 +12,5 @@
 .prediction-modal small{display:block;margin:0 0 19px;color:#94a4b3;font-size:11px}
 .prediction-modal button{min-width:115px;padding:11px 18px;border:0;border-radius:9px;background:#b8f36b;color:#17220d;font-weight:700;cursor:pointer}
 @keyframes prediction-pop{from{opacity:0;transform:translateY(8px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}
+
+.match-select{width:100%;margin-top:14px;padding:12px 14px;background:#0e151d;border:1px solid #344653;border-radius:9px;color:#edf2f7;font:500 13px 'DM Sans',sans-serif;outline:none}.match-select:focus{border-color:#b8f36b}.score-card .score-line{flex-wrap:wrap}.score-card .score-line strong{font-size:42px}.score-card .score-line small{font-size:21px}
