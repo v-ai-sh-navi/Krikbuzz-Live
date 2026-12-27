@@ -42,7 +42,62 @@ export default function App() {
     async function start(){try{const history=await request("/api/matches/"+MATCH_ID+"/balls?since=0");if(stopped)return;const all=(history.balls||[]).sort((a,b)=>a.seq-b.seq);const visible=all.slice(-80);setBalls(visible);lastSeq.current=visible.length?visible[visible.length-1].seq:0;await refreshScore();connect();}catch(e){setNotice(e.message);retryTimer=setTimeout(start,2500);}}
     start();return()=>{stopped=true;clearTimeout(retryTimer);socketRef.current?.close();};
   },[addBall,refreshScore]);
-  useEffect(()=>{let active=true;async function load(){try{const r=await Promise.all([request("/api/matches/"+MATCH_ID+"/chat"),request("/api/matches/"+MATCH_ID+"/leaderboard"),token?request("/api/matches/"+MATCH_ID+"/predictions/me",{headers:{Authorization:"Bearer "+token}}):Promise.resolve(null)]);if(active){setChat(r[0]);setLeaderboard(r[1]);if(r[2]){for(const p of r[2]){if(p.scored&&pendingPredictionIds.current.has(p.id)&&!seenPredictionIds.current.has(p.id)){seenPredictionIds.current.add(p.id);pendingPredictionIds.current.delete(p.id);setPredictionPopup({kind:p.points===10?"success":"result",title:p.points===10?"Correct prediction!":"Over completed",message:p.points===10?"Spot on! You earned 10 points.":p.points===3?"Not quite! Your prediction was close. You earned 3 points.":"Not quite this time. You earned 0 points.",detail:"Your pick: "+p.bucket+" runs · Actual: "+p.actualBucket+" runs"});}}}}catch(e){if(active)setNotice(e.message);}}load();const timer=setInterval(load,3000);return()=>{active=false;clearInterval(timer);};},[token]);
+  useEffect(() => {
+    let active = true;
+
+    async function load() {
+      try {
+        const results = await Promise.all([
+          request("/api/matches/" + MATCH_ID + "/chat"),
+          request("/api/matches/" + MATCH_ID + "/leaderboard"),
+          token
+            ? request("/api/matches/" + MATCH_ID + "/predictions/me", {
+                headers: { Authorization: "Bearer " + token }
+              })
+            : Promise.resolve(null)
+        ]);
+
+        if (!active) return;
+        setChat(results[0]);
+        setLeaderboard(results[1]);
+
+        if (results[2]) {
+          for (const prediction of results[2]) {
+            if (
+              prediction.scored &&
+              pendingPredictionIds.current.has(prediction.id) &&
+              !seenPredictionIds.current.has(prediction.id)
+            ) {
+              seenPredictionIds.current.add(prediction.id);
+              pendingPredictionIds.current.delete(prediction.id);
+              setPredictionPopup({
+                kind: prediction.points === 10 ? "success" : "result",
+                title: prediction.points === 10 ? "Correct prediction!" : "Over completed",
+                message:
+                  prediction.points === 10
+                    ? "Spot on! You earned 10 points."
+                    : prediction.points === 3
+                      ? "Not quite! Your prediction was close. You earned 3 points."
+                      : "Not quite this time. You earned 0 points.",
+                detail:
+                  "Your pick: " + prediction.bucket +
+                  " runs · Actual: " + prediction.actualBucket + " runs"
+              });
+            }
+          }
+        }
+      } catch (error) {
+        if (active) setNotice(error.message);
+      }
+    }
+
+    load();
+    const timer = setInterval(load, 3000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [token]);
   async function authenticate(e){e.preventDefault();try{const endpoint=authMode==="signup"?"signup":"login";const body=authMode==="signup"?{email,password,name}:{email,password};const data=await request("/api/auth/"+endpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});localStorage.setItem("krikbuzz_token",data.token);setToken(data.token);setUser(data.user);setNotice("");}catch(err){setNotice(err.message);}}
   function logout(){localStorage.removeItem("krikbuzz_token");setToken("");setUser(null);}
   async function sendChat(e){e.preventDefault();if(!chatText.trim())return;try{const d=await request("/api/matches/"+MATCH_ID+"/chat",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify({text:chatText})});setChat(p=>[...p.filter(x=>x.id!==d.id),d].slice(-100));setChatText("");}catch(err){setNotice(err.message);}}
