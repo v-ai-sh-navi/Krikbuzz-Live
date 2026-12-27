@@ -1,6 +1,9 @@
 # Krikbuzz Live
 
-A mobile-first live cricket match centre built for the India AI Open Round 2 Full Stack Developer challenge.
+A mobile-first live cricket match centre built for the India AI Open Full Stack Developer challenge.
+
+**Live application:** https://krikbuzz-live-nine-iota.vercel.app  
+**Backend API:** https://krikbuzz-live-wdvv.onrender.com
 
 ## Stack
 
@@ -9,7 +12,8 @@ A mobile-first live cricket match centre built for the India AI Open Round 2 Ful
 - SQLAlchemy with SQLite for quick development or PostgreSQL for deployment
 - JWT bearer authentication and server-enforced fan/admin roles
 - WebSocket delivery feed with per-match sequence numbers and reconnect replay
-- Groq-compatible AI commentary, match Q&A and chat moderation
+- CricketData API integration for current match listings and score summaries
+- Groq-compatible AI match Q&A and chat moderation
 - Dockerfiles and Docker Compose
 
 ## Run in GitHub Codespaces
@@ -35,7 +39,14 @@ A mobile-first live cricket match centre built for the India AI Open Round 2 Ful
 
 5. Open forwarded port **5173**. Vite proxies /api and /ws to the backend on port 8000.
 
-The backend creates a local SQLite database and seeds the always-live match with ID `demo`. The simulator emits a delivery about every three seconds.
+The backend creates a local SQLite database and seeds the demo match with ID `demo`. The simulator emits a delivery about every three seconds.
+
+## Deployment
+
+- **Frontend:** Deployed on Vercel from the `frontend` directory. Build command: `npm run build`; output directory: `dist`.
+- **Backend:** Deployed on Render from the `backend` directory using its Dockerfile.
+- Configure `VITE_API_URL` on Vercel with the Render backend URL. Configure `CORS_ORIGINS` on Render to include the deployed Vercel frontend origin.
+- Set provider keys and other secrets as environment variables in the hosting platform; do not commit them.
 
 ## Run with Docker Compose
 
@@ -62,6 +73,8 @@ Open http://localhost:3000. Compose starts PostgreSQL, FastAPI and the React bui
 
 ## Important notes and limitations
 
+- The current CricketData provider response did not make real ball-by-ball (BBB) data available for the selected matches. Therefore, the ball-by-ball panel uses the application's clearly labelled demo simulator feed; these deliveries are not real match events.
+- Real match listings and score summaries are retrieved separately from CricketData.
 - Commentary generation is asynchronous and cannot delay ball publication. Set `GROQ_API_KEY` to use Groq for commentary, Q&A and moderation; without it, local fallbacks keep the demo usable.
 - The WebSocket hub is currently single-process. Horizontal fan-out across multiple API instances requires Redis Pub/Sub and a durable publish-after-commit mechanism.
 - Before submission, test the live hosted URL, reconnect replay, predictions and rate limits. Do not claim 50-client performance until it has been measured.
