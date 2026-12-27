@@ -92,7 +92,26 @@ def create_prediction(match_id:str,payload:PredictionRequest,user:User=Depends(g
     except IntegrityError:
         db.rollback()
         raise HTTPException(409,"You have already predicted for this over")
-    return {"status":"accepted","prediction":{"innings":payload.innings,"over":payload.over,"bucket":payload.bucket}}
+    return {"status":"accepted","prediction":{"id":db.scalar(select(func.max(Prediction.id)).where(Prediction.user_id==user.id,Prediction.match_id==match_id,Prediction.innings==payload.innings,Prediction.over_number==payload.over)), "innings":payload.innings,"over":payload.over,"bucket":payload.bucket}}
+
+@app.get("/api/matches/{match_id}/predictions/me")
+def my_predictions(match_id:str,user:User=Depends(get_current_user),db:Session=Depends(get_db))->list[dict]:
+    if not db.get(Match,match_id): raise HTTPException(404,"Match not found")
+    rows=db.scalars(select(Prediction).where(Prediction.match_id==match_id,Prediction.user_id==user.id)
+        .order_by(desc(Prediction.id)).limit(30)).all()
+    results=[]
+    for prediction in rows:
+        actual_bucket=None
+        if prediction.scored:
+            deliveries=db.scalars(select(Ball).where(Ball.match_id==match_id,Ball.innings==prediction.innings,
+                Ball.over_number==prediction.over_number)).all()
+            total=sum(ball.runs+ball.extras for ball in deliveries)
+            actual_bucket="0-5" if total<=5 else "6-10" if total<=10 else "11+"
+        results.append({"id":prediction.id,"innings":prediction.innings,"over":prediction.over_number,
+            "bucket":prediction.bucket,"points":prediction.points,"scored":prediction.scored,
+            "actualBucket":actual_bucket})
+    return results
+
 
 @app.get("/api/matches/{match_id}/leaderboard")
 def leaderboard(match_id:str,db:Session=Depends(get_db))->list[dict]:
