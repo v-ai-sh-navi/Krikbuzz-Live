@@ -11,6 +11,7 @@ class Settings(BaseSettings):
     admin_email: str = ""
     admin_password: str = ""
     groq_api_key: str = ""
+    cricket_api_key: str = ""
     groq_model: str = "llama-3.3-70b-versatile"
     cors_origins: str = "http://localhost:5173"
     simulator_interval_seconds: float = 3.0

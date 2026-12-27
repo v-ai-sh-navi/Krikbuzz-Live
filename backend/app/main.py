@@ -14,6 +14,7 @@ from app.schemas import AskRequest,ChatRequest,LoginRequest,PredictionRequest,Si
 from app.security import create_access_token,get_current_user,hash_password,require_admin,verify_password
 from app.services import ball_to_dict,grounded_answer,moderate_message,scorecard,top_scorer
 from app.simulator import simulate_forever
+from app.cricket_provider import current_matches, match_info
 
 logger=logging.getLogger(__name__)
 settings=get_settings()
@@ -63,6 +64,16 @@ def login(payload:LoginRequest,db:Session=Depends(get_db))->dict:
     user=db.scalar(select(User).where(User.email==str(payload.email).lower()))
     if not user or not verify_password(payload.password,user.password_hash): raise HTTPException(401,"Invalid email or password")
     return {"token":create_access_token(user),"user":user_payload(user)}
+
+@app.get("/api/cricket/matches")
+async def cricket_matches()->list[dict]:
+    """Return current matches supplied by CricketData."""
+    return await current_matches()
+
+@app.get("/api/cricket/matches/{provider_match_id}")
+async def cricket_match_detail(provider_match_id:str)->dict:
+    """Return provider match summary and innings scores."""
+    return await match_info(provider_match_id)
 
 @app.get("/api/matches")
 def matches(db:Session=Depends(get_db))->list[dict]:
