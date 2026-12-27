@@ -38,7 +38,7 @@ async def lifespan(app:FastAPI):
     except asyncio.CancelledError: pass
 
 app=FastAPI(title=settings.app_name,version="0.2.0",lifespan=lifespan)
-app.add_middleware(CORSMiddleware,allow_origins=settings.cors_origin_list,allow_credentials=True,allow_methods=["*"],allow_headers=["*"])
+app.add_middleware(CORSMiddleware,allow_origins=settings.cors_origin_list,allow_origin_regex=r"https://.*\.app\.github\.dev",allow_credentials=True,allow_methods=["*"],allow_headers=["*"])
 
 @app.get("/api/health")
 def health()->dict: return {"status":"ok"}
