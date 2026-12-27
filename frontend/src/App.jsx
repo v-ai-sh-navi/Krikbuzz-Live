@@ -17,7 +17,8 @@ export default function App() {
   const [email,setEmail]=useState(""); const [password,setPassword]=useState(""); const [name,setName]=useState("");
   const [authMode,setAuthMode]=useState("login"); const [chat,setChat]=useState([]); const [chatText,setChatText]=useState("");
   const [question,setQuestion]=useState(""); const [answer,setAnswer]=useState(""); const [bucket,setBucket]=useState("6-10");
-  const [leaderboard,setLeaderboard]=useState([]); const [notice,setNotice]=useState(""); const [predictionPopup,setPredictionPopup]=useState(null);\n  const pendingPredictionIds=useRef(new Set()); const seenPredictionIds=useRef(new Set());
+  const [leaderboard,setLeaderboard]=useState([]); const [notice,setNotice]=useState(""); const [predictionPopup,setPredictionPopup]=useState(null);
+  const pendingPredictionIds=useRef(new Set()); const seenPredictionIds=useRef(new Set());
   const lastSeq=useRef(0); const socketRef=useRef(null);
   const refreshScore=useCallback(async()=>{try{setScore(await request("/api/matches/"+MATCH_ID+"/score"));}catch(e){setNotice(e.message);}},[]);
   const addBall=useCallback(ball=>{if(!ball||!ball.seq||ball.seq<=lastSeq.current)return;lastSeq.current=ball.seq;setBalls(prev=>[...prev,ball].slice(-80));refreshScore();},[refreshScore]);
