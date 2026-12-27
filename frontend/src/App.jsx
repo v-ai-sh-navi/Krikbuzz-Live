@@ -23,9 +23,9 @@ export default function App() {
   const [leaderboard,setLeaderboard]=useState([]); const [notice,setNotice]=useState(""); const [predictionPopup,setPredictionPopup]=useState(null);
   const pendingPredictionIds=useRef(new Set()); const seenPredictionIds=useRef(new Set());
   const lastSeq=useRef(0); const socketRef=useRef(null);
-  const selectedReal=realMatches.find(m=>m.id===selectedRealId)||null;
+  const selectedReal=realMatches.find(m=>String(m.id)===String(selectedRealId))||null;
   const realScore=selectedReal?.score?.[selectedReal.score.length-1]||null;
-  useEffect(()=>{let active=true;async function loadReal(){try{const data=await request("/api/cricket/matches");if(active){setRealMatches(data);setRealError("");setSelectedRealId(current=>current||data.find(m=>m.matchStarted&&!m.matchEnded)?.id||data[0]?.id||"");}}catch(e){if(active)setRealError(e.message);}}loadReal();const timer=setInterval(loadReal,60000);return()=>{active=false;clearInterval(timer);};},[]);
+  useEffect(()=>{let active=true;async function loadReal(){try{const responseData=await request("/api/cricket/matches");const rows=Array.isArray(responseData)?responseData:Array.isArray(responseData?.data)?responseData.data:[];const matches=rows.filter(m=>m&&m.id!=null).map(m=>({...m,id:String(m.id)}));if(active){setRealMatches(matches);setRealError(matches.length?"": "The provider returned no current matches.");setSelectedRealId(current=>current||String(matches.find(m=>m.matchStarted&&!m.matchEnded)?.id||matches[0]?.id||""));}}catch(e){if(active){setRealMatches([]);setRealError(e.message||"Unable to load match data.");}}}loadReal();const timer=setInterval(loadReal,60000);return()=>{active=false;clearInterval(timer);};},[]);
   const refreshScore=useCallback(async()=>{try{setScore(await request("/api/matches/"+MATCH_ID+"/score"));}catch(e){setNotice(e.message);}},[]);
   const addBall=useCallback(ball=>{if(!ball||!ball.seq||ball.seq<=lastSeq.current)return;lastSeq.current=ball.seq;setBalls(prev=>[...prev,ball].slice(-80));refreshScore();},[refreshScore]);
   useEffect(()=>{
